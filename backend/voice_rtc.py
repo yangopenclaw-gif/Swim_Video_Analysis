@@ -158,7 +158,22 @@ async def volc_call(action: str, body: dict) -> dict:
 
 # ---------------- StartVoiceChat / StopVoiceChat ----------------
 
+EXPERIMENT_FILE = os.environ.get(
+    "VOICE_EXPERIMENT_FILE",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "voice_experimental.json"),
+)
+
+
+def _load_experiment() -> dict:
+    try:
+        with open(EXPERIMENT_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
 def build_start_body(room_id: str, task_id: str, user_id: str) -> dict:
+    exp = _load_experiment()
     llm_url = f"{VOLC_LLM_URL_BASE}?task={task_id}"
     feature = {"Http": True} if llm_url.lower().startswith("http://") else None
     llm_cfg: dict
@@ -184,7 +199,7 @@ def build_start_body(room_id: str, task_id: str, user_id: str) -> dict:
         }
         if feature:
             llm_cfg["Feature"] = json.dumps(feature)
-    return {
+    body = {
         "AppId": VOLC_APP_ID,
         "RoomId": room_id,
         "TaskId": task_id,
@@ -215,6 +230,15 @@ def build_start_body(room_id: str, task_id: str, user_id: str) -> dict:
             "IdleTimeout": 60,
         },
     }
+    # 实验热切换：voice_experimental.json 可覆盖 Config / AgentConfig 局部字段，
+    # 改文件即生效（无需重启服务），用于真机二分实验逐项定位问题配置。
+    cfg_override = exp.get("config_override")
+    if isinstance(cfg_override, dict):
+        body["Config"].update(cfg_override)
+    agent_override = exp.get("agent_config_override")
+    if isinstance(agent_override, dict):
+        body["AgentConfig"].update(agent_override)
+    return body
 
 
 def get_current_user_id_dep(request: Request) -> str:
@@ -233,7 +257,9 @@ async def voice_session(request: Request, user_id: str = Depends(get_current_use
     task_id = f"task_{uuid.uuid4().hex[:10]}"
     uid = f"u_{uuid.uuid4().hex[:8]}"
     _sessions[task_id] = {"user_id": user_id, "room_id": room_id, "conversation_id": body.get("conversation_id") or ""}
-    await volc_call("StartVoiceChat", build_start_body(room_id, task_id, uid))
+    start_body = build_start_body(room_id, task_id, uid)
+    logger.warning("[VOICE_CONFIG] task=%s config=%s", task_id, json.dumps(start_body.get("Config", {}), ensure_ascii=False))
+    await volc_call("StartVoiceChat", start_body)
     token = gen_rtc_token(room_id, uid, ttl_seconds=3600)
     return {
         "app_id": VOLC_APP_ID,
