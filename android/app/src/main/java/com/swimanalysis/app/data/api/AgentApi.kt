@@ -13,10 +13,13 @@ import com.swimanalysis.app.data.model.NoteCreateRequest
 import com.swimanalysis.app.data.model.NoteListResponse
 import com.swimanalysis.app.data.model.ScheduleCreateRequest
 import com.swimanalysis.app.data.model.ScheduleListResponse
+import com.swimanalysis.app.data.model.SwimCompareResponse
+import com.swimanalysis.app.data.model.SwimRecordCreateRequest
 import com.swimanalysis.app.data.model.UploadFileResponse
 import com.swimanalysis.app.data.model.VoiceSessionResponse
 import com.swimanalysis.app.data.model.VoiceStopRequest
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -25,6 +28,8 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface AgentApi {
 
@@ -84,6 +89,16 @@ interface AgentApi {
 
     @GET("/api/agent/databases/{key}")
     suspend fun getDatabase(@Path("key") key: String): DatabaseDetailResponse
+
+    @GET("/api/agent/swim_compare")
+    suspend fun getSwimCompare(): SwimCompareResponse
+
+    @POST("/api/agent/swim_records")
+    suspend fun addSwimRecord(@Body body: SwimRecordCreateRequest): Map<String, String>
+
+    @Streaming
+    @GET("/api/agent/swim_compare/pdf")
+    suspend fun downloadSwimComparePdf(@Query("event") event: String): ResponseBody
 
     @POST("/api/voice/session")
     suspend fun startVoiceSession(@Body body: Map<String, String>): VoiceSessionResponse

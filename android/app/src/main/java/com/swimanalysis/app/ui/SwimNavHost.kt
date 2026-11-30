@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.SmartToy
 
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import com.swimanalysis.app.ui.screen.HomeScreen
 import com.swimanalysis.app.ui.screen.RecordDetailScreen
 import com.swimanalysis.app.ui.screen.RecordsScreen
 import com.swimanalysis.app.ui.screen.SettingsScreenFull
+import com.swimanalysis.app.ui.screen.SwimCompareScreen
 import com.swimanalysis.app.ui.screen.SwimmerRecordsScreen
 import com.swimanalysis.app.ui.screen.UploadScreenFull
 import com.swimanalysis.app.ui.screen.VideoAnnotateScreenFull
@@ -57,6 +59,7 @@ private val bottomItems = listOf(
     BottomItem(Screen.Chat, Icons.Filled.SmartToy, "助手"),
     BottomItem(Screen.Notes, Icons.Filled.MenuBook, "记录本"),
     BottomItem(Screen.Schedule, Icons.Filled.Notifications, "提醒"),
+    BottomItem(Screen.SwimCompare, Icons.Filled.ShowChart, "成绩对比"),
 
     BottomItem(Screen.Ledger, Icons.Filled.ReceiptLong, "账单"),
     BottomItem(Screen.Profile, Icons.Filled.Person, "我的")
@@ -106,6 +109,7 @@ fun SwimNavHost() {
             composable(Screen.VoiceCall.route) { VoiceCallScreen(navController) }
             composable(Screen.Notes.route) { NoteScreen() }
             composable(Screen.Schedule.route) { ScheduleScreen() }
+            composable(Screen.SwimCompare.route) { SwimCompareScreen() }
             composable(Screen.Ledger.route) { LedgerScreen(navController) }
 
             composable(Screen.AddEntry.route) { AddEntryScreen(navController) }

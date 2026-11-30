@@ -181,3 +181,47 @@ data class DatabaseDetailResponse(
     val name: String = "",
     val items: List<DatabaseItem> = emptyList()
 )
+@Serializable
+data class SwimCompareSwimmer(
+    val name: String = "",
+    @SerialName("birth_date") val birthDate: String = "",
+    @SerialName("current_age_months") val currentAgeMonths: Int? = null,
+    @SerialName("current_age_label") val currentAgeLabel: String = "",
+    val color: String = "#1a73e8"
+)
+
+@Serializable
+data class SwimCompareRecord(
+    val id: String = "",
+    val swimmer: String = "",
+    val event: String = "",
+    val category: String = "训练",
+    val competition: String = "",
+    @SerialName("race_date") val raceDate: String = "",
+    val result: String = "",
+    @SerialName("result_seconds") val resultSeconds: Double? = null,
+    @SerialName("age_months") val ageMonths: Int? = null,
+    @SerialName("age_label") val ageLabel: String = "",
+    val rank: String = "",
+    val note: String = ""
+)
+
+@Serializable
+data class SwimCompareResponse(
+    val swimmers: List<SwimCompareSwimmer> = emptyList(),
+    val events: List<String> = emptyList(),
+    val records: List<SwimCompareRecord> = emptyList(),
+    @SerialName("generated_at") val generatedAt: String = ""
+)
+
+@Serializable
+data class SwimRecordCreateRequest(
+    @SerialName("swimmer_name") val swimmerName: String,
+    val event: String,
+    val result: String,
+    val category: String = "比赛",
+    @SerialName("competition_name") val competitionName: String = "",
+    @SerialName("race_date") val raceDate: String = "",
+    val rank: String = "",
+    val note: String = ""
+)

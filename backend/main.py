@@ -540,6 +540,11 @@ try:
         db.add(SwimmerProfile(name="杨钧涵", birth_date="2013-06-12"))
     if not db.query(SwimmerProfile).filter(SwimmerProfile.name == "杨涴婷").first():
         db.add(SwimmerProfile(name="杨涴婷", birth_date=None))
+    if not db.query(SwimmerProfile).filter(SwimmerProfile.name == "于子迪").first():
+        db.add(SwimmerProfile(
+            name="于子迪", birth_date="2012-10-01", gender="女",
+            notes="公开资料出生年月为2012年10月（未精确到日），按2012-10-01参与同龄对比计算",
+        ))
     db.commit()
 finally:
     db.close()
@@ -4072,6 +4077,62 @@ async def agent_database_detail(key: str, user_id: str = Depends(get_current_use
         return {"key": key, "name": name, "items": items}
     finally:
         db.close()
+
+
+@app.get("/api/agent/swim_compare")
+async def agent_swim_compare(user_id: str = Depends(get_current_user_id)):
+    from . import swim_compare
+    db = SessionLocal()
+    try:
+        return swim_compare.build_compare(db, user_id)
+    finally:
+        db.close()
+
+
+@app.post("/api/agent/swim_records")
+async def agent_add_swim_record(request: Request, user_id: str = Depends(get_current_user_id)):
+    body = await request.json()
+    swimmer = (body.get("swimmer_name") or "").strip()
+    event = (body.get("event") or "").strip()
+    result = (body.get("result") or "").strip()
+    if not swimmer or not event or not result:
+        raise HTTPException(status_code=400, detail="选手姓名、项目、成绩均不能为空")
+    category = body.get("category") or "比赛"
+    if category not in ("比赛", "训练"):
+        category = "比赛"
+    rid = str(uuid.uuid4())
+    db = SessionLocal()
+    try:
+        db.add(SwimRecord(
+            id=rid, user_id=user_id, swimmer_name=swimmer, category=category,
+            competition_name=(body.get("competition_name") or "").strip() or None,
+            event=event,
+            race_date=_normalize_date((body.get("race_date") or "").strip()) or None,
+            age_label=None, result=result,
+            rank=(body.get("rank") or "").strip() or None,
+            note=(body.get("note") or "").strip() or None,
+        ))
+        db.commit()
+    finally:
+        db.close()
+    return {"status": "ok", "id": rid, "message": f"已记录 {swimmer} {event} {result}"}
+
+
+@app.get("/api/agent/swim_compare/pdf")
+async def agent_swim_compare_pdf(event: str = "", user_id: str = Depends(get_current_user_id)):
+    from . import swim_compare
+    db = SessionLocal()
+    try:
+        data = swim_compare.build_compare(db, user_id)
+    finally:
+        db.close()
+    pdf_bytes = await asyncio.to_thread(swim_compare.generate_compare_pdf, data, event or None)
+    filename = f"swim_compare_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 if os.path.exists(FRONTEND_DIST):
