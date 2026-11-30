@@ -602,10 +602,13 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
         )
 
         val tickMonths = months.distinct().sorted()
-        val step = ((tickMonths.size + 7) / 8).coerceAtLeast(1)
+        val minLabelGap = 6.dp.toPx()
+        var lastLabelRight = Float.NEGATIVE_INFINITY
         tickMonths.forEachIndexed { index, month ->
-            if (index % step == 0 || index == tickMonths.lastIndex) {
-                val x = px(month)
+            val label = formatAgeLabel(month)
+            val labelWidth = xLabelPaint.measureText(label)
+            val x = px(month)
+            if (index == 0 || x - labelWidth / 2 > lastLabelRight + minLabelGap) {
                 drawLine(
                     Color(0xFF94A3B8),
                     Offset(x, size.height - bottomPad),
@@ -613,26 +616,40 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
                     1f
                 )
                 drawContext.canvas.nativeCanvas.drawText(
-                    formatAgeLabel(month),
+                    label,
                     x,
                     size.height - bottomPad + 16.dp.toPx(),
                     xLabelPaint
                 )
+                lastLabelRight = x + labelWidth / 2
             }
         }
 
         series.forEach { (name, points) ->
             val color = colorMap[name] ?: Color(0xFF1A73E8)
+            val jitter = points.groupBy { it.ageMonths }
+                .flatMap { (_, group) ->
+                    group.mapIndexed { i, record ->
+                        record.id to if (group.size > 1) {
+                            (i - (group.size - 1) / 2f) * 7.dp.toPx()
+                        } else {
+                            0f
+                        }
+                    }
+                }.toMap()
+            fun jx(record: SwimCompareRecord): Float =
+                px(record.ageMonths!!) + (jitter[record.id] ?: 0f)
+
             points.zipWithNext().forEach { (a, b) ->
                 drawLine(
                     color,
-                    Offset(px(a.ageMonths!!), py(a.resultSeconds!!)),
-                    Offset(px(b.ageMonths!!), py(b.resultSeconds!!)),
+                    Offset(jx(a), py(a.resultSeconds!!)),
+                    Offset(jx(b), py(b.resultSeconds!!)),
                     2.5f
                 )
             }
             points.forEach { point ->
-                val center = Offset(px(point.ageMonths!!), py(point.resultSeconds!!))
+                val center = Offset(jx(point), py(point.resultSeconds!!))
                 if (point.category == "比赛") {
                     drawCircle(color, radius = 4.dp.toPx(), center = center)
                 } else {

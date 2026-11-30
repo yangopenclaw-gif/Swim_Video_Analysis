@@ -61,6 +61,11 @@ def age_label_of(months):
     return f"{years}岁{rest}个月" if rest else f"{years}岁"
 
 
+def short_age_label(months):
+    years, rest = divmod(months, 12)
+    return f"{years}岁" if rest == 0 else f"{years}岁{rest}月"
+
+
 def _find_birth(db, user_id, name):
     from .main import FamilyMember, SwimmerProfile
     member = db.query(FamilyMember).filter(
@@ -208,6 +213,10 @@ def generate_compare_pdf(data, event=None):
 def _build_chart_drawing(records):
     from reportlab.graphics.shapes import Drawing, Line, Circle, String, Rect
     from reportlab.lib import colors
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+
+    pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
 
     series = {}
     for r in records:
@@ -253,25 +262,39 @@ def _build_chart_drawing(records):
                strokeWidth=0.8))
 
     tick_xs = sorted(set(xs))
-    step = max(1, (len(tick_xs) + 7) // 8)
-    for i, x in enumerate(tick_xs):
-        if i % step != 0 and i != len(tick_xs) - 1:
+    last_label_right = None
+    for x in tick_xs:
+        label = short_age_label(x)
+        label_width = pdfmetrics.stringWidth(label, "STSong-Light", 7.5)
+        cx = px(x)
+        if last_label_right is not None and cx - label_width / 2 < last_label_right + 4:
             continue
-        d.add(Line(px(x), bottom, px(x), bottom - 3,
+        d.add(Line(cx, bottom, cx, bottom - 3,
                    strokeColor=colors.HexColor("#94a3b8"), strokeWidth=0.6))
-        d.add(String(px(x), 12, age_label_of(x), fontName="STSong-Light", fontSize=7.5,
+        d.add(String(cx, 12, label, fontName="STSong-Light", fontSize=7.5,
                      fillColor=colors.HexColor("#6b7280"), textAnchor="middle"))
+        last_label_right = cx + label_width / 2
 
     legend_x = left + 6
     for name, pts in series.items():
         color = colors.HexColor(SWIMMER_COLORS.get(name, "#1a73e8"))
+        jitter = {}
+        by_month = {}
+        for r in pts:
+            by_month.setdefault(r["age_months"], []).append(r)
+        for group in by_month.values():
+            for i, r in enumerate(group):
+                jitter[r["id"]] = (i - (len(group) - 1) / 2.0) * 5 if len(group) > 1 else 0
+
+        def jx(r):
+            return px(r["age_months"]) + jitter.get(r["id"], 0)
+
         for a, b in zip(pts, pts[1:]):
-            d.add(Line(px(a["age_months"]), py(a["result_seconds"]),
-                       px(b["age_months"]), py(b["result_seconds"]),
+            d.add(Line(jx(a), py(a["result_seconds"]), jx(b), py(b["result_seconds"]),
                        strokeColor=color, strokeWidth=1.6))
         for r in pts:
             filled = r["category"] == "比赛"
-            d.add(Circle(px(r["age_months"]), py(r["result_seconds"]), 3.2,
+            d.add(Circle(jx(r), py(r["result_seconds"]), 3.2,
                          fillColor=color if filled else colors.white,
                          strokeColor=color, strokeWidth=1.2))
         d.add(Rect(legend_x, height - 16, 10, 6, fillColor=color, strokeColor=None))
