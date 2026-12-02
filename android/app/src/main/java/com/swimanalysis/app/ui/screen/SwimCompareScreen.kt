@@ -534,7 +534,7 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
     Canvas(modifier = Modifier.fillMaxWidth().height(240.dp)) {
         val leftPad = 56.dp.toPx()
         val rightPad = 14.dp.toPx()
-        val topPad = 14.dp.toPx()
+        val topPad = 24.dp.toPx()
         val bottomPad = 36.dp.toPx()
         val plotWidth = size.width - leftPad - rightPad
         val plotHeight = size.height - topPad - bottomPad
@@ -575,6 +575,10 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
             color = labelColor
             textSize = 10.sp.toPx()
             textAlign = Paint.Align.LEFT
+        }
+        val valuePaint = Paint().apply {
+            textSize = 7.5.sp.toPx()
+            textAlign = Paint.Align.CENTER
         }
 
         for (i in 0..4) {
@@ -627,6 +631,7 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
 
         series.forEach { (name, points) ->
             val color = colorMap[name] ?: Color(0xFF1A73E8)
+            valuePaint.color = color.toArgb()
             val jitter = points.groupBy { it.ageMonths }
                 .flatMap { (_, group) ->
                     group.mapIndexed { i, record ->
@@ -660,6 +665,12 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
                         style = Stroke(width = 2.dp.toPx())
                     )
                 }
+                drawContext.canvas.nativeCanvas.drawText(
+                    point.result,
+                    center.x,
+                    center.y - 6.dp.toPx(),
+                    valuePaint
+                )
             }
         }
 

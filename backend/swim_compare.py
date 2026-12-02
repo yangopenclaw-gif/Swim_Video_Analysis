@@ -229,7 +229,7 @@ def _build_chart_drawing(records):
         series[name].sort(key=lambda r: r["age_months"])
 
     width, height = 470, 250
-    left, right, top, bottom = 46, 14, 26, 34
+    left, right, top, bottom = 46, 14, 40, 34
     pw, ph = width - left - right, height - top - bottom
     all_points = [r for pts in series.values() for r in pts]
     xs = [r["age_months"] for r in all_points]
@@ -297,6 +297,9 @@ def _build_chart_drawing(records):
             d.add(Circle(jx(r), py(r["result_seconds"]), 3.2,
                          fillColor=color if filled else colors.white,
                          strokeColor=color, strokeWidth=1.2))
+            d.add(String(jx(r), py(r["result_seconds"]) + 6, r["result"],
+                         fontName="STSong-Light", fontSize=7,
+                         fillColor=color, textAnchor="middle"))
         d.add(Rect(legend_x, height - 16, 10, 6, fillColor=color, strokeColor=None))
         d.add(String(legend_x + 14, height - 16, name, fontName="STSong-Light",
                      fontSize=8.5, fillColor=colors.HexColor("#1a2332")))
