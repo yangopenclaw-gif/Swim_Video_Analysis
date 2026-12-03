@@ -235,7 +235,14 @@ def _build_chart_drawing(records, swimmers=None):
     all_points = [r for pts in series.values() for r in pts]
     xs = [r["age_months"] for r in all_points]
     ys = [r["result_seconds"] for r in all_points]
+    ywt = next((s for s in (swimmers or []) if s["name"] == "杨涴婷"), None)
+    ywt_months = ywt["current_age_months"] if ywt else None
+    ywt_label = ywt.get("current_age_label") or "" if ywt else ""
+
     x_min, x_max = min(xs), max(xs)
+    if ywt_months is not None:
+        x_min = min(x_min, ywt_months)
+        x_max = max(x_max, ywt_months)
     y_min, y_max = min(ys), max(ys)
     if x_max == x_min:
         x_min, x_max = x_min - 1, x_max + 1
@@ -249,9 +256,6 @@ def _build_chart_drawing(records, swimmers=None):
         return bottom + (y - y_min) / (y_max - y_min) * ph
 
     result_count = Counter(r["result"] for r in records)
-    ywt = next((s for s in (swimmers or []) if s["name"] == "杨涴婷"), None)
-    ywt_months = ywt["current_age_months"] if ywt else None
-    ywt_label = ywt.get("current_age_label") or "" if ywt else ""
 
     d = Drawing(width, height)
     d.add(Rect(0, 0, width, height, fillColor=colors.HexColor("#fafbfd"),
@@ -281,8 +285,8 @@ def _build_chart_drawing(records, swimmers=None):
                      fillColor=colors.HexColor("#6b7280"), textAnchor="middle"))
         last_label_right = cx + label_width / 2
 
-    # 竖线：标记杨涴婷当前年龄（仅当其落在 x 轴范围内）
-    if ywt_months is not None and x_min <= ywt_months <= x_max:
+    # 竖线：标记杨涴婷当前年龄（所有项目图均显示）
+    if ywt_months is not None:
         vx = px(ywt_months)
         dash = Line(vx, top, vx, height - bottom,
                     strokeColor=colors.HexColor("#e91e63"), strokeWidth=1.2)
@@ -290,14 +294,18 @@ def _build_chart_drawing(records, swimmers=None):
         d.add(dash)
         mark_text = f"杨涴婷现在 {ywt_label}"
         mark_width = pdfmetrics.stringWidth(mark_text, "STSong-Light", 8)
+        pad_x, pad_y = 4, 1.5
+        baseline = top - 10
         if vx + mark_width / 2 > width - right:
-            d.add(String(vx - mark_width / 2 - 4, top - 10, mark_text,
-                         fontName="STSong-Light", fontSize=8,
-                         fillColor=colors.HexColor("#e91e63"), textAnchor="middle"))
+            mx = vx - mark_width / 2 - 4
+            anchor = "middle"
         else:
-            d.add(String(vx + 4, top - 10, mark_text,
-                         fontName="STSong-Light", fontSize=8,
-                         fillColor=colors.HexColor("#e91e63"), textAnchor="start"))
+            mx = vx + 4
+            anchor = "start"
+        d.add(Rect(mx - pad_x, baseline - 8 - pad_y, mark_width + 2 * pad_x, 8 + 2 * pad_y + 2,
+                   fillColor=colors.white, strokeColor=None, rx=2, ry=2))
+        d.add(String(mx, baseline, mark_text, fontName="STSong-Light", fontSize=8,
+                     fillColor=colors.HexColor("#e91e63"), textAnchor=anchor))
 
     legend_x = left + 6
     for name, pts in series.items():
@@ -318,9 +326,15 @@ def _build_chart_drawing(records, swimmers=None):
                        strokeColor=color, strokeWidth=1.6))
         for r in pts:
             filled = r["category"] == "比赛"
-            d.add(Circle(jx(r), py(r["result_seconds"]), 3.2,
-                         fillColor=color if filled else colors.white,
-                         strokeColor=color, strokeWidth=1.2))
+            if filled:
+                d.add(Circle(jx(r), py(r["result_seconds"]), 5.0,
+                             fillColor=colors.white, strokeColor=None))
+                d.add(Circle(jx(r), py(r["result_seconds"]), 3.2,
+                             fillColor=color, strokeColor=None))
+            else:
+                d.add(Circle(jx(r), py(r["result_seconds"]), 3.2,
+                             fillColor=colors.white,
+                             strokeColor=color, strokeWidth=1.2))
             label = r["result"]
             if result_count.get(r["result"], 0) > 1:
                 rd = r["race_date"] or ""

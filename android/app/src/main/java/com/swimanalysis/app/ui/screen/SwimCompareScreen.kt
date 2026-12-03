@@ -596,6 +596,10 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
         val seconds = allPoints.map { it.resultSeconds!! }
         var xMin = months.min().toFloat()
         var xMax = months.max().toFloat()
+        if (ywtMonths != null) {
+            if (ywtMonths < xMin) xMin = ywtMonths.toFloat()
+            if (ywtMonths > xMax) xMax = ywtMonths.toFloat()
+        }
         if (xMax == xMin) {
             xMin -= 1f
             xMax += 1f
@@ -652,7 +656,7 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
             1.5f
         )
 
-        if (ywtMonths != null && ywtMonths >= xMin.toInt() && ywtMonths <= xMax.toInt()) {
+        if (ywtMonths != null) {
             val vx = px(ywtMonths)
             val dashPaint = Paint().apply {
                 color = Color(0xFFE91E63).toArgb()
@@ -668,10 +672,21 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
             }
             val markText = "杨涴婷现在 $ywtLabel"
             val tw = markPaint.measureText(markText)
+            val fm = markPaint.fontMetrics
+            val th = fm.descent - fm.ascent
+            val padX = 4.dp.toPx()
+            val padY = 1.5.dp.toPx()
             val alignRight = vx + tw / 2 > size.width - rightPad
             val tx = if (alignRight) vx - tw / 2 - 4.dp.toPx() else vx + 4.dp.toPx()
             markPaint.textAlign = if (alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
-            drawContext.canvas.nativeCanvas.drawText(markText, tx, 12.dp.toPx(), markPaint)
+            val baseline = 12.dp.toPx()
+            drawRoundRect(
+                Color.White.copy(alpha = 0.92f),
+                topLeft = Offset(tx - padX, baseline + fm.ascent - padY),
+                size = Size(tw + padX * 2, th + padY * 2),
+                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+            )
+            drawContext.canvas.nativeCanvas.drawText(markText, tx, baseline, markPaint)
         }
 
         val tickMonths = months.distinct().sorted()
@@ -725,6 +740,7 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
             points.forEach { point ->
                 val center = Offset(jx(point), py(point.resultSeconds!!))
                 if (point.category == "比赛") {
+                    drawCircle(Color.White, radius = 6.dp.toPx(), center = center)
                     drawCircle(color, radius = 4.dp.toPx(), center = center)
                 } else {
                     drawCircle(
