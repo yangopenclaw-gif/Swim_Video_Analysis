@@ -2,6 +2,7 @@ package com.swimanalysis.app.ui.screen
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 
 import android.os.Bundle
@@ -70,7 +71,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
@@ -481,29 +484,72 @@ private fun CompareChartCard(
     records: List<SwimCompareRecord>,
     swimmers: List<SwimCompareSwimmer>
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val colorMap = remember(swimmers) {
+        swimmers.associate { swimmer ->
+            swimmer.name to runCatching {
+                Color(android.graphics.Color.parseColor(swimmer.color))
+            }.getOrDefault(Color(0xFF1A73E8))
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("$event · 同龄成绩对比", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "$event · 同龄对比",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                swimmers.forEach { swimmer ->
+                    val color = colorMap[swimmer.name] ?: Color(0xFF1A73E8)
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .background(color, CircleShape)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        swimmer.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF6B7280)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+            }
+            Spacer(Modifier.height(3.dp))
             Text(
-                "横轴为比赛当天年龄（精确到月），纵轴为成绩（秒，越靠上越快）；实心=比赛，空心=训练",
+                "横轴=比赛当天年龄（到月）　纵轴=成绩（秒，越靠上越快）　实心=比赛 空心=训练",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF6B7280)
+                color = Color(0xFF9CA3AF)
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             CompareChart(records = records, swimmers = swimmers)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             swimmers.forEach { swimmer ->
                 val best = records.filter {
                     it.swimmer == swimmer.name && it.resultSeconds != null
                 }.minByOrNull { it.resultSeconds!! }
-                val text = if (best == null) {
-                    "${swimmer.name}：暂无该项目成绩"
-                } else {
-                    "${swimmer.name}最快 ${best.result}" +
-                        "（${best.ageLabel.ifEmpty { "年龄未知" }} · ${best.category}）"
+                val color = colorMap[swimmer.name] ?: Color(0xFF1A73E8)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(color, CircleShape)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (best == null) "${swimmer.name}：暂无该项目成绩"
+                        else "${swimmer.name}最快 ${best.result}" +
+                            "（${best.ageLabel.ifEmpty { "年龄未知" }} · ${best.category}）",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
-                Text(text, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -529,14 +575,18 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
             Color(android.graphics.Color.parseColor(swimmer.color))
         }.getOrDefault(Color(0xFF1A73E8))
     }
+    val ywt = swimmers.firstOrNull { it.name == "杨涴婷" }
+    val ywtMonths = ywt?.currentAgeMonths
+    val ywtLabel = ywt?.currentAgeLabel ?: ""
+    val resultCount = remember(records) { records.groupingBy { it.result }.eachCount() }
     val labelColor = 0xFF6B7280.toInt()
-    val gridColor = Color(0xFFE5E9F0)
+    val gridColor = Color(0xFFE9EDF3)
 
-    Canvas(modifier = Modifier.fillMaxWidth().height(240.dp)) {
-        val leftPad = 56.dp.toPx()
-        val rightPad = 14.dp.toPx()
-        val topPad = 24.dp.toPx()
-        val bottomPad = 36.dp.toPx()
+    Canvas(modifier = Modifier.fillMaxWidth().height(250.dp)) {
+        val leftPad = 54.dp.toPx()
+        val rightPad = 16.dp.toPx()
+        val topPad = 30.dp.toPx()
+        val bottomPad = 34.dp.toPx()
         val plotWidth = size.width - leftPad - rightPad
         val plotHeight = size.height - topPad - bottomPad
         if (plotWidth <= 0 || plotHeight <= 0) return@Canvas
@@ -552,7 +602,7 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
         }
         val rawMin = seconds.min().toFloat()
         val rawMax = seconds.max().toFloat()
-        val pad = ((rawMax - rawMin) * 0.12f).takeIf { it > 0f } ?: 1f
+        val pad = ((rawMax - rawMin) * 0.18f).takeIf { it > 0f } ?: 1f
         val yMin = rawMin - pad
         val yMax = rawMax + pad
 
@@ -572,11 +622,7 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
             textSize = 9.sp.toPx()
             textAlign = Paint.Align.CENTER
         }
-        val legendPaint = Paint().apply {
-            color = labelColor
-            textSize = 10.sp.toPx()
-            textAlign = Paint.Align.LEFT
-        }
+
         val valuePaint = Paint().apply {
             textSize = 7.5.sp.toPx()
             textAlign = Paint.Align.CENTER
@@ -605,6 +651,28 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
             Offset(size.width - rightPad, size.height - bottomPad),
             1.5f
         )
+
+        if (ywtMonths != null && ywtMonths >= xMin.toInt() && ywtMonths <= xMax.toInt()) {
+            val vx = px(ywtMonths)
+            val dashPaint = Paint().apply {
+                color = Color(0xFFE91E63).toArgb()
+                strokeWidth = 1.5.dp.toPx()
+                pathEffect = DashPathEffect(floatArrayOf(7f, 6f), 0f)
+            }
+            drawContext.canvas.nativeCanvas.drawLine(
+                vx, topPad, vx, size.height - bottomPad, dashPaint
+            )
+            val markPaint = Paint().apply {
+                color = Color(0xFFE91E63).toArgb()
+                textSize = 8.sp.toPx()
+            }
+            val markText = "杨涴婷现在 $ywtLabel"
+            val tw = markPaint.measureText(markText)
+            val alignRight = vx + tw / 2 > size.width - rightPad
+            val tx = if (alignRight) vx - tw / 2 - 4.dp.toPx() else vx + 4.dp.toPx()
+            markPaint.textAlign = if (alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
+            drawContext.canvas.nativeCanvas.drawText(markText, tx, 12.dp.toPx(), markPaint)
+        }
 
         val tickMonths = months.distinct().sorted()
         val minLabelGap = 6.dp.toPx()
@@ -666,27 +734,33 @@ private fun CompareChart(records: List<SwimCompareRecord>, swimmers: List<SwimCo
                         style = Stroke(width = 2.dp.toPx())
                     )
                 }
+                val label = if ((resultCount[point.result] ?: 1) > 1) {
+                    val d = point.raceDate
+                    "${point.result}·${if (d.length >= 10) d.substring(5) else d}"
+                } else {
+                    point.result
+                }
+                val labelWidth = valuePaint.measureText(label)
+                val fm = valuePaint.fontMetrics
+                val labelHeight = fm.descent - fm.ascent
+                drawRoundRect(
+                    Color.White.copy(alpha = 0.9f),
+                    topLeft = Offset(
+                        center.x - labelWidth / 2 - 4.dp.toPx(),
+                        center.y - 8.dp.toPx() - labelHeight
+                    ),
+                    size = Size(labelWidth + 8.dp.toPx(), labelHeight + 3.dp.toPx()),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                )
                 drawContext.canvas.nativeCanvas.drawText(
-                    point.result,
+                    label,
                     center.x,
-                    center.y - 6.dp.toPx(),
+                    center.y - 7.dp.toPx(),
                     valuePaint
                 )
             }
         }
 
-        var legendX = leftPad
-        series.keys.forEach { name ->
-            val color = colorMap[name] ?: Color(0xFF1A73E8)
-            drawCircle(color, radius = 3.5.dp.toPx(), center = Offset(legendX, 8.dp.toPx()))
-            drawContext.canvas.nativeCanvas.drawText(
-                name,
-                legendX + 8.dp.toPx(),
-                12.dp.toPx(),
-                legendPaint
-            )
-            legendX += 88.dp.toPx()
-        }
     }
 }
 

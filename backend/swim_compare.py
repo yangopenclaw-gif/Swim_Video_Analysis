@@ -174,7 +174,7 @@ def generate_compare_pdf(data, event=None):
             flow.append(PageBreak())
         first = False
         flow.append(Paragraph(f"项目：{html.escape(ev)}", h2_style))
-        chart = _build_chart_drawing(ev_records)
+        chart = _build_chart_drawing(ev_records, data["swimmers"])
         if chart is not None:
             flow.append(chart)
             flow.append(Spacer(1, 8))
@@ -210,7 +210,8 @@ def generate_compare_pdf(data, event=None):
     return buf.getvalue()
 
 
-def _build_chart_drawing(records):
+def _build_chart_drawing(records, swimmers=None):
+    from collections import Counter
     from reportlab.graphics.shapes import Drawing, Line, Circle, String, Rect
     from reportlab.lib import colors
     from reportlab.pdfbase import pdfmetrics
@@ -238,7 +239,7 @@ def _build_chart_drawing(records):
     y_min, y_max = min(ys), max(ys)
     if x_max == x_min:
         x_min, x_max = x_min - 1, x_max + 1
-    pad = (y_max - y_min) * 0.12 or 1.0
+    pad = (y_max - y_min) * 0.18 or 1.0
     y_min, y_max = y_min - pad, y_max + pad
 
     def px(x):
@@ -247,13 +248,18 @@ def _build_chart_drawing(records):
     def py(y):
         return bottom + (y - y_min) / (y_max - y_min) * ph
 
+    result_count = Counter(r["result"] for r in records)
+    ywt = next((s for s in (swimmers or []) if s["name"] == "杨涴婷"), None)
+    ywt_months = ywt["current_age_months"] if ywt else None
+    ywt_label = ywt.get("current_age_label") or "" if ywt else ""
+
     d = Drawing(width, height)
     d.add(Rect(0, 0, width, height, fillColor=colors.HexColor("#fafbfd"),
                strokeColor=colors.HexColor("#e2e8f0"), strokeWidth=0.6, rx=6, ry=6))
     for i in range(5):
         yv = y_min + (y_max - y_min) * i / 4
         d.add(Line(left, py(yv), width - right, py(yv),
-                   strokeColor=colors.HexColor("#e5e9f0"), strokeWidth=0.5))
+                   strokeColor=colors.HexColor("#e9edf3"), strokeWidth=0.5))
         d.add(String(4, py(yv) - 3, format_seconds(yv), fontName="STSong-Light",
                      fontSize=7.5, fillColor=colors.HexColor("#6b7280")))
     d.add(Line(left, bottom, left, height - top, strokeColor=colors.HexColor("#94a3b8"),
@@ -274,6 +280,24 @@ def _build_chart_drawing(records):
         d.add(String(cx, 12, label, fontName="STSong-Light", fontSize=7.5,
                      fillColor=colors.HexColor("#6b7280"), textAnchor="middle"))
         last_label_right = cx + label_width / 2
+
+    # 竖线：标记杨涴婷当前年龄（仅当其落在 x 轴范围内）
+    if ywt_months is not None and x_min <= ywt_months <= x_max:
+        vx = px(ywt_months)
+        dash = Line(vx, top, vx, height - bottom,
+                    strokeColor=colors.HexColor("#e91e63"), strokeWidth=1.2)
+        dash.strokeDashArray = [4, 4]
+        d.add(dash)
+        mark_text = f"杨涴婷现在 {ywt_label}"
+        mark_width = pdfmetrics.stringWidth(mark_text, "STSong-Light", 8)
+        if vx + mark_width / 2 > width - right:
+            d.add(String(vx - mark_width / 2 - 4, top - 10, mark_text,
+                         fontName="STSong-Light", fontSize=8,
+                         fillColor=colors.HexColor("#e91e63"), textAnchor="middle"))
+        else:
+            d.add(String(vx + 4, top - 10, mark_text,
+                         fontName="STSong-Light", fontSize=8,
+                         fillColor=colors.HexColor("#e91e63"), textAnchor="start"))
 
     legend_x = left + 6
     for name, pts in series.items():
@@ -297,8 +321,16 @@ def _build_chart_drawing(records):
             d.add(Circle(jx(r), py(r["result_seconds"]), 3.2,
                          fillColor=color if filled else colors.white,
                          strokeColor=color, strokeWidth=1.2))
-            d.add(String(jx(r), py(r["result_seconds"]) + 6, r["result"],
-                         fontName="STSong-Light", fontSize=7,
+            label = r["result"]
+            if result_count.get(r["result"], 0) > 1:
+                rd = r["race_date"] or ""
+                label = f"{label}·{rd[5:] if len(rd) >= 10 else rd}"
+            tx = jx(r)
+            ty = py(r["result_seconds"]) + 6
+            label_width = pdfmetrics.stringWidth(label, "STSong-Light", 7)
+            d.add(Rect(tx - label_width / 2 - 4, ty - 8, label_width + 8, 10,
+                       fillColor=colors.white, strokeColor=None, rx=2, ry=2))
+            d.add(String(tx, ty, label, fontName="STSong-Light", fontSize=7,
                          fillColor=color, textAnchor="middle"))
         d.add(Rect(legend_x, height - 16, 10, 6, fillColor=color, strokeColor=None))
         d.add(String(legend_x + 14, height - 16, name, fontName="STSong-Light",
